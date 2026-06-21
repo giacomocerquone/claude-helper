@@ -38,65 +38,48 @@ async function printAccountUsage(name: string, isActive: boolean): Promise<void>
   }
 }
 
-export async function usageCommand(options: { json?: boolean; all?: boolean }): Promise<void> {
-  if (options.all) {
-    const names = await listAccountNames();
-    const active = await getActiveAccountName();
-    if (names.length === 0) {
-      const ok = await ensureValidToken({ context: "usage" });
-      if (!ok) process.exit(1);
-      const creds = await readKeychainCredentials();
-      if (!creds) process.exit(1);
-      const usage = await fetchUsage(creds);
-      if (options.json) {
-        console.log(JSON.stringify({ active: usage }, null, 2));
-      } else {
-        console.log(formatUsageWindow("5-hour", usage.five_hour));
-        console.log(formatUsageWindow("7-day", usage.seven_day));
-      }
-      return;
-    }
-
+export async function usageCommand(options: { json?: boolean }): Promise<void> {
+  const names = await listAccountNames();
+  const active = await getActiveAccountName();
+  if (names.length === 0) {
+    const ok = await ensureValidToken({ context: "usage" });
+    if (!ok) process.exit(1);
+    const creds = await readKeychainCredentials();
+    if (!creds) process.exit(1);
+    const usage = await fetchUsage(creds);
     if (options.json) {
-      const out: Record<string, unknown> = {};
-      for (const name of names) {
-        const creds =
-          name === active
-            ? await readKeychainCredentials()
-            : await readAccountCredentials(name);
-        if (!creds || !isCredentialsTokenValid(creds)) {
-          out[name] = { error: "token expired" };
-          continue;
-        }
-        try {
-          out[name] = await fetchUsage(creds);
-        } catch (err) {
-          out[name] = {
-            error: err instanceof Error ? err.message : String(err),
-          };
-        }
-      }
-      console.log(JSON.stringify(out, null, 2));
-      return;
-    }
-
-    for (const name of names) {
-      await printAccountUsage(name, name === active);
+      console.log(JSON.stringify({ active: usage }, null, 2));
+    } else {
+      console.log(formatUsageWindow("5-hour", usage.five_hour));
+      console.log(formatUsageWindow("7-day", usage.seven_day));
     }
     return;
   }
 
-  const ok = await ensureValidToken({ context: "usage" });
-  if (!ok) process.exit(1);
-
-  const creds = await readKeychainCredentials();
-  if (!creds) process.exit(1);
-
-  const usage = await fetchUsage(creds);
   if (options.json) {
-    console.log(JSON.stringify(usage, null, 2));
-  } else {
-    console.log(formatUsageWindow("5-hour", usage.five_hour));
-    console.log(formatUsageWindow("7-day", usage.seven_day));
+    const out: Record<string, unknown> = {};
+    for (const name of names) {
+      const creds =
+        name === active
+          ? await readKeychainCredentials()
+          : await readAccountCredentials(name);
+      if (!creds || !isCredentialsTokenValid(creds)) {
+        out[name] = { error: "token expired" };
+        continue;
+      }
+      try {
+        out[name] = await fetchUsage(creds);
+      } catch (err) {
+        out[name] = {
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+    console.log(JSON.stringify(out, null, 2));
+    return;
+  }
+
+  for (const name of names) {
+    await printAccountUsage(name, name === active);
   }
 }

@@ -12,7 +12,8 @@
     "install-local": "./scripts/install.sh"
   },
   "dependencies": {
-    "commander": "^14.0.0"
+    "commander": "^14.0.0",
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

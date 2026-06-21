@@ -51,6 +51,62 @@ interface ScheduleResult {
   skipped?: string;
 }
 
+export type { ScheduleResult };
+
+async function accountReminderTargets(accountName: string): Promise<ScheduleResult[]> {
+  const credentials = await readAccountCredentials(accountName);
+  const windows: ReminderWindow[] = ["five-hour", "seven-day"];
+
+  if (!credentials) {
+    return windows.map((window) => ({
+      account: accountName,
+      window,
+      skipped: "missing credentials",
+    }));
+  }
+
+  if (!isCredentialsTokenValid(credentials)) {
+    const skipped = `token expired — run: ch account login ${accountName}`;
+    return windows.map((window) => ({ account: accountName, window, skipped }));
+  }
+
+  let usage;
+  try {
+    usage = await fetchUsage(credentials);
+  } catch (err) {
+    if (err instanceof UsageApiError) {
+      if (err.status === 401 || err.status === 403) {
+        const skipped = `token rejected — run: ch account login ${accountName}`;
+        return windows.map((window) => ({ account: accountName, window, skipped }));
+      }
+      if (err.status === 429) {
+        const skipped = "rate limited — try again in a minute";
+        return windows.map((window) => ({ account: accountName, window, skipped }));
+      }
+    }
+    throw err;
+  }
+
+  const previewAt = (resetsAt: string): string => {
+    const fireAt = new Date(resetsAt);
+    if (fireAt.getTime() <= Date.now() + 30_000) return "now (already due)";
+    return fireAt.toISOString();
+  };
+
+  return [
+    {
+      account: accountName,
+      window: "five-hour",
+      scheduledAt: previewAt(usage.five_hour.resets_at),
+    },
+    {
+      account: accountName,
+      window: "seven-day",
+      scheduledAt: previewAt(usage.seven_day.resets_at),
+    },
+  ];
+}
+
 async function unloadLaunchAgent(label: string): Promise<void> {
   const path = launchAgentPath(label);
   const uid = process.getuid?.() ?? 0;
@@ -142,43 +198,28 @@ async function scheduleWindowAt(
 
 async function scheduleAccountReminders(accountName: string): Promise<ScheduleResult[]> {
   const meta = await readAccountMeta(accountName);
-  const credentials = await readAccountCredentials(accountName);
-  const windows: ReminderWindow[] = ["five-hour", "seven-day"];
+  const targets = await accountReminderTargets(accountName);
 
-  if (!credentials) {
-    return windows.map((window) => ({
-      account: accountName,
-      window,
-      skipped: "missing credentials",
-    }));
-  }
-
-  if (!isCredentialsTokenValid(credentials)) {
-    const skipped = `token expired — run: ch account login ${accountName}`;
-    return windows.map((window) => ({ account: accountName, window, skipped }));
-  }
-
-  let usage;
-  try {
-    usage = await fetchUsage(credentials);
-  } catch (err) {
-    if (err instanceof UsageApiError) {
-      if (err.status === 401 || err.status === 403) {
-        const skipped = `token rejected — run: ch account login ${accountName}`;
-        return windows.map((window) => ({ account: accountName, window, skipped }));
-      }
-      if (err.status === 429) {
-        const skipped = "rate limited — try again in a minute";
-        return windows.map((window) => ({ account: accountName, window, skipped }));
-      }
+  const scheduled: ScheduleResult[] = [];
+  for (const target of targets) {
+    if (target.skipped || !target.scheduledAt) {
+      scheduled.push(target);
+      continue;
     }
-    throw err;
+    if (target.scheduledAt === "now (already due)") {
+      await displayNotification(
+        "Claude Helper",
+        notificationMessage(accountName, meta?.email, target.window),
+      );
+      scheduled.push(target);
+      continue;
+    }
+    scheduled.push(
+      await scheduleWindowAt(accountName, meta?.email, target.window, target.scheduledAt),
+    );
   }
 
-  return Promise.all([
-    scheduleWindowAt(accountName, meta?.email, "five-hour", usage.five_hour.resets_at),
-    scheduleWindowAt(accountName, meta?.email, "seven-day", usage.seven_day.resets_at),
-  ]);
+  return scheduled;
 }
 
 export async function scheduleAllReminders(): Promise<ScheduleResult[]> {

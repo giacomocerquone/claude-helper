@@ -1,3 +1,4 @@
+import { differenceInDays, differenceInHours, differenceInMinutes } from "date-fns";
 import { USAGE_API_URL } from "./paths.js";
 import type { KeychainCredentials } from "./keychain.js";
 import { getAccessToken } from "./token.js";
@@ -51,9 +52,25 @@ export async function fetchUsage(credentials: KeychainCredentials): Promise<Usag
   return (await response.json()) as UsageResponse;
 }
 
+export function formatResetsIn(resetsAt: string): string {
+  const reset = new Date(resetsAt);
+  const now = new Date();
+  if (reset.getTime() <= now.getTime()) return "soon";
+
+  const days = differenceInDays(reset, now);
+  if (days >= 1) return `in ${days}d`;
+
+  const hours = differenceInHours(reset, now);
+  if (hours >= 1) return `in ${hours}h`;
+
+  const minutes = differenceInMinutes(reset, now);
+  if (minutes >= 1) return `in ${minutes}m`;
+
+  return "soon";
+}
+
 export function formatUsageWindow(label: string, window: UsageWindow): string {
-  const reset = new Date(window.resets_at);
   const util =
     window.utilization != null ? `${Math.round(window.utilization)}% used` : "usage n/a";
-  return `${label}: ${util}, resets ${reset.toLocaleString()}`;
+  return `${label}: ${util}, resets ${formatResetsIn(window.resets_at)}`;
 }

@@ -21,9 +21,7 @@ import { ensureValidToken } from "./lib/relogin.js";
 const CH_ROOT_COMMANDS = new Set([
   "account",
   "usage",
-  "remind-on",
-  "remind-off",
-  "remind-status",
+  "reminder",
   "_notify-internal",
 ]);
 
@@ -119,29 +117,32 @@ async function main(): Promise<void> {
 
   program
     .command("usage")
-    .description("Show Claude usage limits for the active account")
+    .description("Show Claude usage limits for all saved accounts")
     .option("--json", "Output raw JSON")
-    .option("--all", "Show usage for every saved account")
-    .action(async (opts: { json?: boolean; all?: boolean }) => {
+    .action(async (opts: { json?: boolean }) => {
       await usageCommand(opts);
     });
 
-  program
-    .command("remind-on")
-    .description("Enable macOS reminders for all accounts (5h + 7d windows)")
+  const reminder = program
+    .command("reminder")
+    .description("Manage macOS usage-window reminders");
+
+  reminder
+    .command("on")
+    .description("Enable reminders for all accounts (5h + 7d windows)")
     .action(async () => {
       await remindOn();
     });
 
-  program
-    .command("remind-off")
-    .description("Disable macOS reminders")
+  reminder
+    .command("off")
+    .description("Disable reminders and remove scheduled notifications")
     .action(async () => {
       await remindOff();
     });
 
-  program
-    .command("remind-status")
+  reminder
+    .command("status")
     .description("Show whether reminders are enabled")
     .action(async () => {
       await remindStatus();
