@@ -38,8 +38,40 @@ ch account list           # list saved profiles
 ch account current        # show the active account
 ch account save <name>    # save current credentials as a named profile
 ch account swap <name>    # switch to a saved profile
+ch account next           # switch to the account with most capacity
+ch account next --dry-run # show which account would be selected
 ch account remove <name>  # delete a saved profile
 ch account login <name>   # log in via claude and save as a named profile
+```
+
+### Auto-swap
+
+When enabled, `ch` installs Claude Code hooks in `~/.claude/settings.json`. They run in the **VS Code extension and CLI** on session start and before each prompt, swapping to another saved account if the active one is at or above the usage threshold (default 95%). Requires at least two saved accounts.
+
+```bash
+ch account auto on
+ch account auto off
+ch account auto status
+ch account auto install-hooks
+ch account auto uninstall-hooks
+```
+
+**`ch account auto on` options:**
+
+| Option | Description |
+|--------|-------------|
+| `--threshold <percent>` | Swap when utilization reaches this % (1–100). Default: `95` |
+| `--strategy <name>` | How to pick the next account: `lowest-utilization` (default), `round-robin`, or `priority` |
+| `--priority <names>` | Comma-separated account names, used with `--strategy priority` (e.g. `work,personal`) |
+| `--no-hooks` | Save auto-swap settings only; do not write hooks to `~/.claude/settings.json` |
+
+**Examples:**
+
+```bash
+ch account auto on --threshold 90
+ch account auto on --strategy round-robin
+ch account auto on --strategy priority --priority work,personal
+ch account auto install-hooks   # repair hooks if missing (e.g. after reinstalling ch)
 ```
 
 ### Reminders

@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { resolveChBinary } from "./ch-binary.js";
 import { listAccountNames, readAccountCredentials, readAccountMeta } from "./accounts.js";
 import { LAUNCH_AGENT_PREFIX, LAUNCH_AGENTS_DIR } from "./paths.js";
 import { areRemindersEnabled } from "./settings.js";
@@ -12,11 +12,6 @@ import { isCredentialsTokenValid } from "./relogin.js";
 const execFileAsync = promisify(execFile);
 
 export type ReminderWindow = "five-hour" | "seven-day";
-
-function chBinary(): string {
-  if (process.env.CH_BIN) return process.env.CH_BIN;
-  return join(dirname(fileURLToPath(import.meta.url)), "..", "index.js");
-}
 
 function slugify(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]/g, "-").toLowerCase();
@@ -142,7 +137,7 @@ async function loadLaunchAgent(
   <key>ProgramArguments</key>
   <array>
     <string>${process.execPath}</string>
-    <string>${chBinary()}</string>
+    <string>${resolveChBinary()}</string>
     <string>_notify-internal</string>
     <string>--title</string>
     <string>Claude Helper</string>

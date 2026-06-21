@@ -16,7 +16,16 @@ import {
 } from "./commands/account.js";
 import { remindOff, remindOn, remindStatus } from "./commands/remind.js";
 import { usageCommand } from "./commands/usage.js";
+import { runHookAutoSwap } from "./lib/auto-swap.js";
 import { ensureValidToken } from "./lib/relogin.js";
+import {
+  accountAutoInstallHooksCommand,
+  accountAutoOffCommand,
+  accountAutoOnCommand,
+  accountAutoStatusCommand,
+  accountAutoUninstallHooksCommand,
+  accountNextCommand,
+} from "./commands/account-auto.js";
 
 const CH_ROOT_COMMANDS = new Set([
   "account",
@@ -48,6 +57,15 @@ async function main(): Promise<void> {
     const title = titleIdx >= 0 ? argv[titleIdx + 1] : "Claude Helper";
     const message = messageIdx >= 0 ? argv[messageIdx + 1] : "Claude usage window reset";
     if (message) await displayNotification(title ?? "Claude Helper", message);
+    return;
+  }
+
+  if (argv[0] === "_hook-auto-swap") {
+    const result = await runHookAutoSwap();
+    if (result === "all-exhausted") {
+      console.error("All saved Claude accounts are at usage limits. Run: ch usage");
+      process.exit(2);
+    }
     return;
   }
 
@@ -113,6 +131,65 @@ async function main(): Promise<void> {
     .description("Login via claude and save as a named profile")
     .action(async (name: string) => {
       await accountLogin(name);
+    });
+
+  const autoSwap = account
+    .command("auto")
+    .description("Automatic account switching when usage limits are hit");
+
+  autoSwap
+    .command("on")
+    .description("Enable auto-swap and install Claude Code hooks")
+    .option("--threshold <percent>", "Utilization threshold (1-100)")
+    .option(
+      "--strategy <name>",
+      "Account selection: lowest-utilization, round-robin, or priority",
+    )
+    .option("--priority <names>", "Comma-separated account names (for priority strategy)")
+    .option("--no-hooks", "Enable settings only; do not install Claude Code hooks")
+    .action(async (opts: {
+      threshold?: string;
+      strategy?: string;
+      priority?: string;
+      noHooks?: boolean;
+    }) => {
+      await accountAutoOnCommand(opts);
+    });
+
+  autoSwap
+    .command("off")
+    .description("Disable auto-swap and remove Claude Code hooks")
+    .action(async () => {
+      await accountAutoOffCommand();
+    });
+
+  autoSwap
+    .command("install-hooks")
+    .description("Install or repair Claude Code SessionStart/UserPromptSubmit hooks")
+    .action(async () => {
+      await accountAutoInstallHooksCommand();
+    });
+
+  autoSwap
+    .command("uninstall-hooks")
+    .description("Remove Claude Code auto-swap hooks")
+    .action(async () => {
+      await accountAutoUninstallHooksCommand();
+    });
+
+  autoSwap
+    .command("status")
+    .description("Show auto-swap settings")
+    .action(async () => {
+      await accountAutoStatusCommand();
+    });
+
+  account
+    .command("next")
+    .description("Switch to the saved account with the most usage capacity")
+    .option("--dry-run", "Show which account would be selected without swapping")
+    .action(async (opts: { dryRun?: boolean }) => {
+      await accountNextCommand(opts);
     });
 
   program

@@ -47,17 +47,19 @@ Add new helper commands under `src/commands/` and wire them in `src/index.ts`. S
 ### CLI routing (`src/index.ts`)
 
 1. `_notify-internal` — hidden subcommand used by launchd agents to fire notifications
-2. `--version` / `-h` — handled locally when a `ch` command is present; otherwise forwarded to `claude`
-3. If the first arg is not in `CH_ROOT_COMMANDS` (`account`, `usage`, `reminder`, `_notify-internal`), spawn `claude` with `stdio: "inherit"` and exit with its code
-4. Otherwise, parse with Commander
+2. `_hook-auto-swap` — hidden subcommand invoked by Claude Code SessionStart/UserPromptSubmit hooks
+3. `--version` / `-h` — handled locally when a `ch` command is present; otherwise forwarded to `claude`
+4. If the first arg is not in `CH_ROOT_COMMANDS` (`account`, `usage`, `reminder`, `_notify-internal`), spawn `claude` with `stdio: "inherit"` and exit with its code
+5. Otherwise, parse with Commander
 
 ### Data locations
 
 | Path | Purpose |
 |------|---------|
 | `~/.ch/accounts/<name>/` | Saved profiles: `credentials.json`, `oauth-account.json`, `meta.json` |
-| `~/.ch/settings.json` | App settings (e.g. reminders enabled) |
+| `~/.ch/settings.json` | App settings (reminders, auto-swap) |
 | `~/.claude.json` | Active OAuth account metadata (read/written by `config.ts`) |
+| `~/.claude/settings.json` | Claude Code settings; `ch account auto on` adds SessionStart/UserPromptSubmit hooks here |
 | macOS Keychain (`Claude Code-credentials`) | Live OAuth tokens for the active session |
 | `~/Library/LaunchAgents/com.gc.ch.reminder.*.plist` | Scheduled reminder agents |
 
@@ -93,7 +95,8 @@ Swapping copies stored credentials into the macOS Keychain and updates `~/.claud
 
 ```
 ch usage [--json]
-ch account list|current|save <name>|swap <name>|remove <name>|login <name>
+ch account list|current|save <name>|swap <name>|next|remove <name>|login <name>
+ch account auto on|off|status|install-hooks|uninstall-hooks
 ch reminder on|off|status
 ```
 
